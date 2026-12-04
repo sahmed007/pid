@@ -6,7 +6,12 @@ use crate::app::App;
 fn main() -> eframe::Result {
     eframe::run_native(
         "PID Explorer",
-        eframe::NativeOptions::default(),
+        eframe::NativeOptions {
+            viewport: eframe::egui::ViewportBuilder::default()
+                .with_inner_size([1100.0, 850.0])
+                .with_min_inner_size([760.0, 520.0]),
+            ..Default::default()
+        },
         Box::new(|_cc| Ok(Box::new(App::new(4.0, 2.0, 1.0)))),
     )
 }

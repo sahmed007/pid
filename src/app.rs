@@ -34,7 +34,7 @@ impl App {
 
         ui.heading("Temperature tracking");
         Plot::new("temperature_plot")
-            .height(280.0)
+            .height(220.0)
             .legend(Legend::default())
             .x_axis_label("Time (seconds)")
             .y_axis_label("Temperature (°C)")
@@ -59,7 +59,7 @@ impl App {
 
         ui.heading("Heater command");
         Plot::new("command_plot")
-            .height(280.0)
+            .height(190.0)
             .legend(Legend::default())
             .x_axis_label("Time (seconds)")
             .y_axis_label("Command units")
@@ -90,7 +90,7 @@ impl App {
 
         ui.heading("P, I, and D contributions");
         Plot::new("contributions_plot")
-            .height(280.0)
+            .height(190.0)
             .legend(Legend::default())
             .x_axis_label("Time (seconds)")
             .y_axis_label("Command units")
@@ -100,18 +100,59 @@ impl App {
                 plot_ui.line(Line::new("D — Derivative", derivatives));
             });
     }
+
+    fn controls(&mut self, ui: &mut egui::Ui) {
+        ui.heading("Controller gains");
+        ui.add_space(8.0);
+        ui.label("Proportional · Kp");
+        let kp_changed = ui
+            .add(egui::Slider::new(&mut self.kp, 0.0..=10.0))
+            .changed();
+
+        ui.add_space(8.0);
+        ui.label("Integral · Ki");
+        let ki_changed = ui.add(egui::Slider::new(&mut self.ki, 0.0..=5.0)).changed();
+
+        ui.add_space(8.0);
+        ui.label("Derivative · Kd");
+        let kd_changed = ui.add(egui::Slider::new(&mut self.kd, 0.0..=5.0)).changed();
+
+        if kp_changed || ki_changed || kd_changed {
+            self.samples = simulate(self.kp, self.ki, self.kd);
+        }
+        ui.add_space(16.0);
+        ui.separator();
+        ui.label("Each adjustment reruns the simulation from the same starting conditions.");
+    }
 }
 
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
-        egui::Frame::central_panel(ui.style())
-            .inner_margin(16)
+        egui::Panel::left("gain_controls")
+            .exact_size(260.0)
+            .resizable(false)
+            .frame(egui::Frame::central_panel(ui.style()).inner_margin(20))
+            .show(ui, |ui| {
+                ui.spacing_mut().slider_width = 150.0;
+                self.controls(ui);
+            });
+
+        egui::CentralPanel::default()
+            .frame(egui::Frame::central_panel(ui.style()).inner_margin(24))
             .show(ui, |ui| {
                 ui.heading("PID Explorer");
-                ui.label(format!("Collected {} samples", self.samples.len()));
+                ui.weak(format!(
+                    "Temperature control · {} samples",
+                    self.samples.len()
+                ));
+                ui.add_space(12.0);
+                ui.separator();
+                ui.add_space(12.0);
                 egui::ScrollArea::vertical().show(ui, |ui| {
                     self.temperature_plot(ui);
+                    ui.add_space(16.0);
                     self.command_plot(ui);
+                    ui.add_space(16.0);
                     self.contributions_plot(ui);
                 });
             });
