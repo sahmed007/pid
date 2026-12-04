@@ -8,6 +8,90 @@ struct App {
     samples: Vec<Sample>,
 }
 
+impl App {
+    fn temperature_plot(&self, ui: &mut egui::Ui) {
+        let temperatures: Vec<[f64; 2]> = self
+            .samples
+            .iter()
+            .map(|sample| [sample.time, sample.temperature])
+            .collect();
+
+        let targets: Vec<[f64; 2]> = self
+            .samples
+            .iter()
+            .map(|sample| [sample.time, sample.target])
+            .collect();
+
+        ui.heading("Temperature tracking");
+        Plot::new("temperature_plot")
+            .height(280.0)
+            .legend(Legend::default())
+            .x_axis_label("Time (seconds)")
+            .y_axis_label("Temperature (°C)")
+            .show(ui, |plot_ui| {
+                plot_ui.line(Line::new("Measured temperature", temperatures));
+                plot_ui.line(Line::new("Target", targets));
+            });
+    }
+
+    fn command_plot(&self, ui: &mut egui::Ui) {
+        let requested_outputs: Vec<[f64; 2]> = self
+            .samples
+            .iter()
+            .map(|sample| [sample.time, sample.output.requested])
+            .collect();
+
+        let applied_outputs: Vec<[f64; 2]> = self
+            .samples
+            .iter()
+            .map(|sample| [sample.time, sample.output.applied])
+            .collect();
+
+        ui.heading("Heater command");
+        Plot::new("command_plot")
+            .height(280.0)
+            .legend(Legend::default())
+            .x_axis_label("Time (seconds)")
+            .y_axis_label("Command units")
+            .show(ui, |plot_ui| {
+                plot_ui.line(Line::new("Requested", requested_outputs));
+                plot_ui.line(Line::new("Applied", applied_outputs));
+            });
+    }
+
+    fn contributions_plot(&self, ui: &mut egui::Ui) {
+        let proportionals: Vec<[f64; 2]> = self
+            .samples
+            .iter()
+            .map(|sample| [sample.time, sample.output.proportional])
+            .collect();
+
+        let integrals: Vec<[f64; 2]> = self
+            .samples
+            .iter()
+            .map(|sample| [sample.time, sample.output.integral])
+            .collect();
+
+        let derivatives: Vec<[f64; 2]> = self
+            .samples
+            .iter()
+            .map(|sample| [sample.time, sample.output.derivative])
+            .collect();
+
+        ui.heading("P, I, and D contributions");
+        Plot::new("contributions_plot")
+            .height(280.0)
+            .legend(Legend::default())
+            .x_axis_label("Time (seconds)")
+            .y_axis_label("Command units")
+            .show(ui, |plot_ui| {
+                plot_ui.line(Line::new("P — Proportional", proportionals));
+                plot_ui.line(Line::new("I — Integral", integrals));
+                plot_ui.line(Line::new("D — Derivative", derivatives));
+            });
+    }
+}
+
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         egui::Frame::central_panel(ui.style())
@@ -15,83 +99,10 @@ impl eframe::App for App {
             .show(ui, |ui| {
                 ui.heading("PID Explorer");
                 ui.label(format!("Collected {} samples", self.samples.len()));
-
-                let temperatures: Vec<[f64; 2]> = self
-                    .samples
-                    .iter()
-                    .map(|sample| [sample.time, sample.temperature])
-                    .collect();
-
-                let targets: Vec<[f64; 2]> = self
-                    .samples
-                    .iter()
-                    .map(|sample| [sample.time, sample.target])
-                    .collect();
-
-                let requested_outputs: Vec<[f64; 2]> = self
-                    .samples
-                    .iter()
-                    .map(|sample| [sample.time, sample.output.requested])
-                    .collect();
-
-                let applied_outputs: Vec<[f64; 2]> = self
-                    .samples
-                    .iter()
-                    .map(|sample| [sample.time, sample.output.applied])
-                    .collect();
-
-                let proportionals: Vec<[f64; 2]> = self
-                    .samples
-                    .iter()
-                    .map(|sample| [sample.time, sample.output.proportional])
-                    .collect();
-
-                let integrals: Vec<[f64; 2]> = self
-                    .samples
-                    .iter()
-                    .map(|sample| [sample.time, sample.output.integral])
-                    .collect();
-
-                let derivatives: Vec<[f64; 2]> = self
-                    .samples
-                    .iter()
-                    .map(|sample| [sample.time, sample.output.derivative])
-                    .collect();
-
                 egui::ScrollArea::vertical().show(ui, |ui| {
-                    ui.heading("Temperature tracking");
-                    Plot::new("temperature_plot")
-                        .height(280.0)
-                        .legend(Legend::default())
-                        .x_axis_label("Time (seconds)")
-                        .y_axis_label("Temperature (°C)")
-                        .show(ui, |plot_ui| {
-                            plot_ui.line(Line::new("Measured temperature", temperatures));
-                            plot_ui.line(Line::new("Target", targets));
-                        });
-
-                    ui.heading("Heater command");
-                    Plot::new("command_plot")
-                        .height(280.0)
-                        .legend(Legend::default())
-                        .x_axis_label("Time (seconds)")
-                        .y_axis_label("Command units")
-                        .show(ui, |plot_ui| {
-                            plot_ui.line(Line::new("Requested", requested_outputs));
-                            plot_ui.line(Line::new("Applied", applied_outputs));
-                        });
-
-                    ui.heading("P, I, and D contributions");
-                    Plot::new("contributions_plot")
-                        .height(280.0)
-                        .legend(Legend::default())
-                        .x_axis_label("Time (seconds)")
-                        .y_axis_label("Command units")
-                        .show(ui, |plot_ui| {
-                            plot_ui.line(Line::new("P — Proportional", proportionals));
-                            plot_ui.line(Line::new("I — Integral", integrals));
-                            plot_ui.line(Line::new("D — Derivative", derivatives));
-                        });
+                    self.temperature_plot(ui);
+                    self.command_plot(ui);
+                    self.contributions_plot(ui);
                 });
             });
     }
@@ -127,18 +138,13 @@ struct Sample {
 
 impl Pid {
     fn update(&mut self, target: f64, measurement: f64, dt: f64) -> ControlOutput {
-        // Calculate P, I, and D.
-        // Conditionally update self.accumulated_error.
-        // Save measurement in self.previous_temperature.
-        // Return the clamped command.
-
         assert!(dt.is_finite() && dt > 0.0, "dt must be finite and positive");
 
         let current_error = error(target, measurement);
         let temperature_rate = (measurement - self.previous_temperature) / dt;
 
         let derivative_command = -self.kd * temperature_rate;
-        let proportional_command = proportional(target, measurement, self.kp);
+        let proportional_command = self.kp * current_error;
         let candidate_accumulated_error = self.accumulated_error + current_error * dt;
 
         let candidate_command =
@@ -222,10 +228,6 @@ fn simulate(kp: f64, ki: f64, kd: f64) -> Vec<Sample> {
 
 fn error(target: f64, current: f64) -> f64 {
     target - current
-}
-
-fn proportional(target: f64, current: f64, kp: f64) -> f64 {
-    kp * error(target, current)
 }
 
 fn step_temperature(current: f64, command: f64, heat_loss_rate: f64, dt: f64) -> f64 {
