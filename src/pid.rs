@@ -105,3 +105,149 @@ impl Pid {
 fn error(target: f64, current: f64) -> f64 {
     target - current
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn proportional_output_scales_with_error() {
+        let settings = PidSettings {
+            kp: 2.0,
+            ki: 0.0,
+            kd: 0.0,
+            min_output: 0.0,
+            max_output: 10.0,
+            anti_windup_enabled: true,
+            derivative_filter_time_constant: 0.0,
+        };
+
+        let mut controller = Pid::new(settings, 19.0);
+        let output = controller.update(22.0, 19.0, 1.0);
+
+        assert_eq!(output.proportional, 6.0);
+        assert_eq!(output.integral, 0.0);
+        assert_eq!(output.derivative, 0.0);
+        assert_eq!(output.requested, 6.0);
+        assert_eq!(output.applied, 6.0);
+    }
+
+    #[test]
+    fn integral_output_accumulates_error_over_time() {
+        let settings = PidSettings {
+            kp: 0.0,
+            ki: 2.0,
+            kd: 0.0,
+            min_output: 0.0,
+            max_output: 100.0,
+            anti_windup_enabled: true,
+            derivative_filter_time_constant: 0.0,
+        };
+
+        let mut controller = Pid::new(settings, 19.0);
+        let first = controller.update(22.0, 19.0, 0.5);
+        let second = controller.update(22.0, 19.0, 1.0);
+
+        assert_eq!(first.integral, 3.0);
+        assert_eq!(second.integral, 9.0);
+    }
+
+    #[test]
+    fn derivative_output_opposes_measurement_changes() {
+        let settings = PidSettings {
+            kp: 0.0,
+            ki: 0.0,
+            kd: 2.0,
+            min_output: 0.0,
+            max_output: 10.0,
+            anti_windup_enabled: true,
+            derivative_filter_time_constant: 0.0,
+        };
+
+        let mut controller = Pid::new(settings, 19.0);
+
+        // a target change alone must not produce a derivative kick
+        let steady = controller.update(22.0, 19.0, 1.0);
+        let target_changed = controller.update(25.0, 19.0, 1.0);
+        assert_eq!(steady.derivative, 0.0);
+        assert_eq!(target_changed.derivative, 0.0);
+
+        // rising 1°C in half a second gives D = -2 × (1 / 0.5)
+        let warming = controller.update(25.0, 20.0, 0.5);
+        assert_eq!(warming.derivative, -4.0);
+
+        // use the previous measurement (20°C), not the initial temperature
+        let cooling = controller.update(25.0, 18.0, 1.0);
+        assert_eq!(cooling.derivative, 4.0);
+    }
+
+    #[test]
+    fn applied_output_is_clamped_to_limits() {
+        let settings = PidSettings {
+            kp: 4.0,
+            ki: 0.0,
+            kd: 0.0,
+            min_output: 0.0,
+            max_output: 10.0,
+            anti_windup_enabled: true,
+            derivative_filter_time_constant: 0.0,
+        };
+
+        let mut controller = Pid::new(settings, 19.0);
+
+        let above_max = controller.update(22.0, 19.0, 1.0);
+        assert_eq!(above_max.requested, 12.0);
+        assert_eq!(above_max.applied, 10.0);
+
+        let below_min = controller.update(22.0, 25.0, 1.0);
+        assert_eq!(below_min.requested, -12.0);
+        assert_eq!(below_min.applied, 0.0);
+
+        let within_limits = controller.update(22.0, 21.0, 1.0);
+        assert_eq!(within_limits.requested, 4.0);
+        assert_eq!(within_limits.applied, 4.0);
+    }
+
+    #[test]
+    fn anti_windup_blocks_accumulation_but_allows_unwinding() {
+        let settings = PidSettings {
+            kp: 1.0,
+            ki: 1.0,
+            kd: 0.0,
+            min_output: 0.0,
+            max_output: 10.0,
+            anti_windup_enabled: true,
+            derivative_filter_time_constant: 0.0,
+        };
+
+        let mut controller = Pid::new(settings, 20.0);
+
+        // build an integral contribution of 8 while reaching the upper limit
+        let initial = controller.update(22.0, 20.0, 4.0);
+        assert_eq!(initial.integral, 8.0);
+        assert_eq!(initial.applied, 10.0);
+
+        // repeated positive error must not accumulate farther into saturation
+        for _ in 0..3 {
+            let saturated = controller.update(22.0, 17.0, 1.0);
+            assert_eq!(saturated.integral, 8.0);
+            assert_eq!(saturated.requested, 13.0);
+            assert_eq!(saturated.applied, 10.0);
+        }
+
+        // reversing the error must let the stored integral decrease
+        let unwinding = controller.update(22.0, 23.0, 1.0);
+        assert_eq!(unwinding.integral, 7.0);
+        assert_eq!(unwinding.applied, 6.0);
+
+        // also block accumulation beyond the lower limit
+        let below_min = controller.update(22.0, 32.0, 1.0);
+        assert_eq!(below_min.integral, 7.0);
+        assert_eq!(below_min.requested, -3.0);
+        assert_eq!(below_min.applied, 0.0);
+
+        let recovered = controller.update(22.0, 21.0, 1.0);
+        assert_eq!(recovered.integral, 8.0);
+        assert_eq!(recovered.applied, 9.0);
+    }
+}
