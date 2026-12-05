@@ -13,6 +13,7 @@ pub(crate) struct App {
     sensor_noise_amplitude: f64,
     derivative_filter_time_constant: f64,
     reference_samples: Option<Vec<Sample>>,
+    sample_count: usize,
 }
 
 impl App {
@@ -21,6 +22,7 @@ impl App {
         let heater_time_constant = 5.0;
         let sensor_noise_amplitude = 0.1;
         let derivative_filter_time_constant = 0.0;
+        let sample_count = 200;
 
         let disturbance = Disturbance {
             starts_at: 100.0,
@@ -36,6 +38,7 @@ impl App {
             anti_windup_enabled,
             sensor_noise_amplitude,
             derivative_filter_time_constant,
+            sample_count,
         );
 
         Self {
@@ -49,6 +52,7 @@ impl App {
             sensor_noise_amplitude,
             derivative_filter_time_constant,
             reference_samples: None,
+            sample_count,
         }
     }
 
@@ -187,6 +191,19 @@ impl App {
             });
     }
 
+    fn simulation_controls(&mut self, ui: &mut egui::Ui) -> bool {
+        ui.label(egui::RichText::new("Simulation").size(14.0).strong());
+        ui.add_space(8.0);
+        ui.label("Number of samples");
+
+        let changed = ui
+            .add(egui::Slider::new(&mut self.sample_count, 10..=2000))
+            .changed();
+
+        ui.weak("One sample per second. More samples means a longer run.");
+        changed
+    }
+
     fn gain_controls(&mut self, ui: &mut egui::Ui) -> bool {
         ui.label(egui::RichText::new("Controller gains").size(14.0).strong());
 
@@ -221,7 +238,13 @@ impl App {
 
         ui.label("Start time (seconds)");
         let start_changed = ui
-            .add(egui::Slider::new(&mut self.disturbance.starts_at, 0.0..=199.0).step_by(1.0))
+            .add(
+                egui::Slider::new(
+                    &mut self.disturbance.starts_at,
+                    0.0..=(self.sample_count - 1) as f64,
+                )
+                .step_by(1.0),
+            )
             .changed();
 
         ui.label("Outdoor temperature afterward (°C)");
@@ -279,6 +302,12 @@ impl App {
     }
 
     fn controls(&mut self, ui: &mut egui::Ui) {
+        let simulation_changed = egui::Frame::new()
+            .inner_margin(20)
+            .show(ui, |ui| self.simulation_controls(ui))
+            .inner;
+
+        ui.separator();
         let gains_changed = egui::Frame::new()
             .inner_margin(20)
             .show(ui, |ui| self.gain_controls(ui))
@@ -299,7 +328,12 @@ impl App {
             .show(ui, |ui| self.sensor_controls(ui))
             .inner;
 
-        if gains_changed || disturbance_changed || heater_changed || sensor_changed {
+        if simulation_changed
+            || gains_changed
+            || disturbance_changed
+            || heater_changed
+            || sensor_changed
+        {
             self.samples = simulate(
                 self.kp,
                 self.ki,
@@ -309,6 +343,7 @@ impl App {
                 self.anti_windup_enabled,
                 self.sensor_noise_amplitude,
                 self.derivative_filter_time_constant,
+                self.sample_count,
             );
         }
 
@@ -347,7 +382,11 @@ impl eframe::App for App {
             .frame(egui::Frame::central_panel(ui.style()).inner_margin(0))
             .show(ui, |ui| {
                 ui.spacing_mut().slider_width = 150.0;
-                self.controls(ui);
+                egui::ScrollArea::vertical()
+                    .id_salt("sidebar_scroll")
+                    .show(ui, |ui| {
+                        self.controls(ui);
+                    });
             });
 
         egui::CentralPanel::default()

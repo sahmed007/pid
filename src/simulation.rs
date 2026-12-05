@@ -4,7 +4,6 @@ use rand::{RngExt, SeedableRng, rngs::StdRng};
 const TARGET_TEMPERATURE: f64 = 22.0;
 const INITIAL_TEMPERATURE: f64 = 19.0;
 const TIME_STEP_SECONDS: f64 = 1.0;
-const SIMULATION_STEPS: usize = 200;
 
 const HEATING_RATE_PER_COMMAND_UNIT: f64 = 0.1;
 const OUTDOOR_TEMPERATURE: f64 = 12.0;
@@ -38,6 +37,7 @@ pub(crate) fn simulate(
     anti_windup_enabled: bool,
     sensor_noise_amplitude: f64,
     derivative_filter_time_constant: f64,
+    sample_count: usize,
 ) -> Vec<Sample> {
     assert!(
         sensor_noise_amplitude.is_finite() && sensor_noise_amplitude >= 0.0,
@@ -47,6 +47,7 @@ pub(crate) fn simulate(
         heater_time_constant.is_finite() && heater_time_constant > 0.0,
         "heater time constant must be finite and positive"
     );
+    assert!(sample_count > 0, "sample count must be positive");
 
     let target_temp = TARGET_TEMPERATURE;
     let mut current_temp = INITIAL_TEMPERATURE;
@@ -66,10 +67,10 @@ pub(crate) fn simulate(
         derivative_filter_time_constant,
     );
 
-    let mut samples: Vec<Sample> = Vec::new();
+    let mut samples: Vec<Sample> = Vec::with_capacity(sample_count);
     let mut rng = StdRng::seed_from_u64(42);
 
-    for t in 1..=SIMULATION_STEPS {
+    for t in 1..=sample_count {
         let time = (t - 1) as f64 * dt;
 
         let outdoor_temperature = if time >= disturbance.starts_at {
