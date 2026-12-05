@@ -8,6 +8,8 @@ pub(crate) struct Pid {
     accumulated_error: f64,
     previous_temperature: f64,
     anti_windup_enabled: bool,
+    filtered_temperature_rate: f64,
+    derivative_filter_time_constant: f64,
 }
 
 #[derive(Debug)]
@@ -28,7 +30,13 @@ impl Pid {
         max_output: f64,
         initial_temperature: f64,
         anti_windup_enabled: bool,
+        derivative_filter_time_constant: f64,
     ) -> Self {
+        assert!(
+            derivative_filter_time_constant.is_finite() && derivative_filter_time_constant >= 0.0,
+            "derivative filter time constant must be finite and nonnegative"
+        );
+
         Self {
             kp,
             ki,
@@ -38,6 +46,8 @@ impl Pid {
             accumulated_error: 0.0,
             previous_temperature: initial_temperature,
             anti_windup_enabled,
+            filtered_temperature_rate: 0.0,
+            derivative_filter_time_constant,
         }
     }
 
@@ -47,7 +57,15 @@ impl Pid {
         let current_error = error(target, measurement);
         let temperature_rate = (measurement - self.previous_temperature) / dt;
 
-        let derivative_command = -self.kd * temperature_rate;
+        if self.derivative_filter_time_constant == 0.0 {
+            self.filtered_temperature_rate = temperature_rate;
+        } else {
+            let response_fraction = 1.0 - (-dt / self.derivative_filter_time_constant).exp();
+            self.filtered_temperature_rate +=
+                (temperature_rate - self.filtered_temperature_rate) * response_fraction;
+        }
+
+        let derivative_command = -self.kd * self.filtered_temperature_rate;
         let proportional_command = self.kp * current_error;
         let candidate_accumulated_error = self.accumulated_error + current_error * dt;
 

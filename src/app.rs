@@ -11,6 +11,7 @@ pub(crate) struct App {
     heater_time_constant: f64,
     anti_windup_enabled: bool,
     sensor_noise_amplitude: f64,
+    derivative_filter_time_constant: f64,
 }
 
 impl App {
@@ -18,6 +19,7 @@ impl App {
         let anti_windup_enabled = true;
         let heater_time_constant = 5.0;
         let sensor_noise_amplitude = 0.1;
+        let derivative_filter_time_constant = 0.0;
 
         let disturbance = Disturbance {
             starts_at: 100.0,
@@ -32,6 +34,7 @@ impl App {
             heater_time_constant,
             anti_windup_enabled,
             sensor_noise_amplitude,
+            derivative_filter_time_constant,
         );
 
         Self {
@@ -43,6 +46,7 @@ impl App {
             heater_time_constant,
             anti_windup_enabled,
             sensor_noise_amplitude,
+            derivative_filter_time_constant,
         }
     }
 
@@ -243,12 +247,24 @@ impl App {
         ui.add_space(8.0);
         ui.label("Noise amplitude (±°C)");
 
-        let changed = ui
+        let noise_changed = ui
             .add(egui::Slider::new(&mut self.sensor_noise_amplitude, 0.0..=1.0).step_by(0.01))
             .changed();
 
         ui.weak("Zero gives a perfect sensor.");
-        changed
+        ui.add_space(12.0);
+        ui.label("Derivative filter time constant (seconds)");
+
+        let filter_changed = ui
+            .add(
+                egui::Slider::new(&mut self.derivative_filter_time_constant, 0.0..=5.0)
+                    .step_by(0.1),
+            )
+            .changed();
+
+        ui.weak("Zero disables filtering. Larger values smooth D but delay its response.");
+
+        noise_changed || filter_changed
     }
 
     fn controls(&mut self, ui: &mut egui::Ui) {
@@ -281,6 +297,7 @@ impl App {
                 self.heater_time_constant,
                 self.anti_windup_enabled,
                 self.sensor_noise_amplitude,
+                self.derivative_filter_time_constant,
             );
         }
 

@@ -37,6 +37,7 @@ pub(crate) fn simulate(
     heater_time_constant: f64,
     anti_windup_enabled: bool,
     sensor_noise_amplitude: f64,
+    derivative_filter_time_constant: f64,
 ) -> Vec<Sample> {
     assert!(
         sensor_noise_amplitude.is_finite() && sensor_noise_amplitude >= 0.0,
@@ -62,6 +63,7 @@ pub(crate) fn simulate(
         MAX_COMMAND,
         current_temp,
         anti_windup_enabled,
+        derivative_filter_time_constant,
     );
 
     let mut samples: Vec<Sample> = Vec::new();
