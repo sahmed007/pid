@@ -55,9 +55,14 @@ impl App {
             .map(|sample| [sample.time, sample.target])
             .collect();
 
-        ui.heading("Temperature tracking");
+        ui.label(
+            egui::RichText::new("Temperature tracking")
+                .size(15.0)
+                .strong(),
+        );
+        ui.add_space(10.0);
         Plot::new("temperature_plot")
-            .height(220.0)
+            .height(270.0)
             .legend(Legend::default())
             .x_axis_label("Time (seconds)")
             .y_axis_label("Temperature (°C)")
@@ -80,9 +85,10 @@ impl App {
             .map(|sample| [sample.time, sample.actual_warming_rate])
             .collect();
 
-        ui.heading("Heater response");
+        ui.label(egui::RichText::new("Heater response").size(15.0).strong());
+        ui.add_space(10.0);
         Plot::new("heater_response_plot")
-            .height(190.0)
+            .height(240.0)
             .legend(Legend::default())
             .x_axis_label("Time (seconds)")
             .y_axis_label("Warming rate (°C/s)")
@@ -105,9 +111,10 @@ impl App {
             .map(|sample| [sample.time, sample.output.applied])
             .collect();
 
-        ui.heading("Heater command");
+        ui.label(egui::RichText::new("Heater command").size(15.0).strong());
+        ui.add_space(10.0);
         Plot::new("command_plot")
-            .height(190.0)
+            .height(240.0)
             .legend(Legend::default())
             .x_axis_label("Time (seconds)")
             .y_axis_label("Command units")
@@ -136,9 +143,14 @@ impl App {
             .map(|sample| [sample.time, sample.output.derivative])
             .collect();
 
-        ui.heading("P, I, and D contributions");
+        ui.label(
+            egui::RichText::new("P, I, and D contributions")
+                .size(15.0)
+                .strong(),
+        );
+        ui.add_space(10.0);
         Plot::new("contributions_plot")
-            .height(190.0)
+            .height(240.0)
             .legend(Legend::default())
             .x_axis_label("Time (seconds)")
             .y_axis_label("Command units")
@@ -150,7 +162,7 @@ impl App {
     }
 
     fn gain_controls(&mut self, ui: &mut egui::Ui) -> bool {
-        ui.heading("Controller Gains");
+        ui.label(egui::RichText::new("Controller gains").size(14.0).strong());
 
         ui.add_space(8.0);
         ui.label("Proportional · Kp");
@@ -175,7 +187,11 @@ impl App {
     }
 
     fn disturbance_controls(&mut self, ui: &mut egui::Ui) -> bool {
-        ui.heading("Heat-loss Disturbance");
+        ui.label(
+            egui::RichText::new("Outdoor disturbance")
+                .size(14.0)
+                .strong(),
+        );
 
         ui.label("Start time (seconds)");
         let start_changed = ui
@@ -196,7 +212,7 @@ impl App {
     }
 
     fn heater_controls(&mut self, ui: &mut egui::Ui) -> bool {
-        ui.heading("Heater Response");
+        ui.label(egui::RichText::new("Heater response").size(14.0).strong());
         ui.label("Time constant (seconds)");
 
         let heater_changed = ui
@@ -212,13 +228,20 @@ impl App {
     }
 
     fn controls(&mut self, ui: &mut egui::Ui) {
-        let gains_changed = self.gain_controls(ui);
-        ui.add_space(16.0);
+        let gains_changed = egui::Frame::new()
+            .inner_margin(20)
+            .show(ui, |ui| self.gain_controls(ui))
+            .inner;
         ui.separator();
-        let disturbance_changed = self.disturbance_controls(ui);
-        ui.add_space(16.0);
+        let disturbance_changed = egui::Frame::new()
+            .inner_margin(20)
+            .show(ui, |ui| self.disturbance_controls(ui))
+            .inner;
         ui.separator();
-        let heater_changed = self.heater_controls(ui);
+        let heater_changed = egui::Frame::new()
+            .inner_margin(20)
+            .show(ui, |ui| self.heater_controls(ui))
+            .inner;
 
         if gains_changed || disturbance_changed || heater_changed {
             self.samples = simulate(
@@ -231,14 +254,14 @@ impl App {
             );
         }
 
-        ui.add_space(16.0);
         ui.separator();
-        ui.label("Each adjustment reruns the simulation from the same starting conditions.");
-
-        ui.add_space(16.0);
-        if ui.button("Reset settings").clicked() {
-            *self = Self::new(4.0, 2.0, 1.0);
-        }
+        egui::Frame::new().inner_margin(20).show(ui, |ui| {
+            ui.weak("Each adjustment reruns the simulation from the same starting conditions.");
+            ui.add_space(12.0);
+            if ui.button("Reset settings").clicked() {
+                *self = Self::new(4.0, 2.0, 1.0);
+            }
+        });
     }
 }
 
@@ -247,7 +270,7 @@ impl eframe::App for App {
         egui::Panel::left("gain_controls")
             .exact_size(260.0)
             .resizable(false)
-            .frame(egui::Frame::central_panel(ui.style()).inner_margin(20))
+            .frame(egui::Frame::central_panel(ui.style()).inner_margin(0))
             .show(ui, |ui| {
                 ui.spacing_mut().slider_width = 150.0;
                 self.controls(ui);
@@ -256,7 +279,7 @@ impl eframe::App for App {
         egui::CentralPanel::default()
             .frame(egui::Frame::central_panel(ui.style()).inner_margin(24))
             .show(ui, |ui| {
-                ui.heading("PID Explorer");
+                ui.label(egui::RichText::new("PID Explorer").size(20.0).strong());
                 ui.weak(format!(
                     "Temperature control · {} samples",
                     self.samples.len()
