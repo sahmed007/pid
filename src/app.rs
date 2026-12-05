@@ -55,6 +55,12 @@ impl App {
             .map(|sample| [sample.time, sample.target])
             .collect();
 
+        let measurements: Vec<[f64; 2]> = self
+            .samples
+            .iter()
+            .map(|sample| [sample.time, sample.measured_temperature])
+            .collect();
+
         ui.label(
             egui::RichText::new("Temperature tracking")
                 .size(15.0)
@@ -67,7 +73,8 @@ impl App {
             .x_axis_label("Time (seconds)")
             .y_axis_label("Temperature (°C)")
             .show(ui, |plot_ui| {
-                plot_ui.line(Line::new("Measured temperature", temperatures));
+                plot_ui.line(Line::new("Actual temperature", temperatures));
+                plot_ui.line(Line::new("Sensor reading", measurements));
                 plot_ui.line(Line::new("Target", targets));
             });
     }

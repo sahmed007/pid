@@ -1,4 +1,5 @@
 use crate::pid::{ControlOutput, Pid};
+use rand::{Rng, SeedableRng, rngs::StdRng};
 
 const TARGET_TEMPERATURE: f64 = 22.0;
 const INITIAL_TEMPERATURE: f64 = 19.0;
@@ -12,6 +13,8 @@ const HEAT_LOSS_COEFFICIENT: f64 = 0.02;
 const MIN_COMMAND: f64 = 0.0;
 const MAX_COMMAND: f64 = 10.0;
 
+const SENSOR_NOISE_AMPLITUDE: f64 = 0.1; // ±0.1°C
+
 #[derive(Debug)]
 pub(crate) struct Sample {
     pub(crate) time: f64,
@@ -20,6 +23,7 @@ pub(crate) struct Sample {
     pub(crate) output: ControlOutput,
     pub(crate) desired_warming_rate: f64,
     pub(crate) actual_warming_rate: f64,
+    pub(crate) measured_temperature: f64,
 }
 
 pub(crate) struct Disturbance {
@@ -56,7 +60,9 @@ pub(crate) fn simulate(
         current_temp,
         anti_windup_enabled,
     );
+
     let mut samples: Vec<Sample> = Vec::new();
+    let mut rng = StdRng::seed_from_u64(42);
 
     for t in 1..=SIMULATION_STEPS {
         let time = (t - 1) as f64 * dt;
@@ -68,8 +74,10 @@ pub(crate) fn simulate(
         };
 
         let heat_loss_rate = HEAT_LOSS_COEFFICIENT * (current_temp - outdoor_temperature);
+        let noise = rng.random_range(-1.0..=1.0) * SENSOR_NOISE_AMPLITUDE;
+        let measured_temperature = current_temp + noise;
 
-        let output = controller.update(target_temp, current_temp, dt);
+        let output = controller.update(target_temp, measured_temperature, dt);
 
         let desired_warming_rate = output.applied * HEATING_RATE_PER_COMMAND_UNIT;
         let sampled_warming_rate = actual_warming_rate;
@@ -81,6 +89,7 @@ pub(crate) fn simulate(
             time,
             target: target_temp,
             temperature: current_temp,
+            measured_temperature,
             output,
             actual_warming_rate: sampled_warming_rate,
             desired_warming_rate,
