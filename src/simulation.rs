@@ -1,5 +1,5 @@
 use crate::pid::{ControlOutput, Pid};
-use rand::{Rng, SeedableRng, rngs::StdRng};
+use rand::{RngExt, SeedableRng, rngs::StdRng};
 
 const TARGET_TEMPERATURE: f64 = 22.0;
 const INITIAL_TEMPERATURE: f64 = 19.0;
@@ -12,8 +12,6 @@ const HEAT_LOSS_COEFFICIENT: f64 = 0.02;
 
 const MIN_COMMAND: f64 = 0.0;
 const MAX_COMMAND: f64 = 10.0;
-
-const SENSOR_NOISE_AMPLITUDE: f64 = 0.1; // ±0.1°C
 
 #[derive(Debug)]
 pub(crate) struct Sample {
@@ -38,7 +36,12 @@ pub(crate) fn simulate(
     disturbance: &Disturbance,
     heater_time_constant: f64,
     anti_windup_enabled: bool,
+    sensor_noise_amplitude: f64,
 ) -> Vec<Sample> {
+    assert!(
+        sensor_noise_amplitude.is_finite() && sensor_noise_amplitude >= 0.0,
+        "sensor noise amplitude must be finite and nonnegative"
+    );
     assert!(
         heater_time_constant.is_finite() && heater_time_constant > 0.0,
         "heater time constant must be finite and positive"
@@ -74,7 +77,7 @@ pub(crate) fn simulate(
         };
 
         let heat_loss_rate = HEAT_LOSS_COEFFICIENT * (current_temp - outdoor_temperature);
-        let noise = rng.random_range(-1.0..=1.0) * SENSOR_NOISE_AMPLITUDE;
+        let noise = rng.random_range(-1.0..=1.0) * sensor_noise_amplitude;
         let measured_temperature = current_temp + noise;
 
         let output = controller.update(target_temp, measured_temperature, dt);

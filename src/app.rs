@@ -10,12 +10,14 @@ pub(crate) struct App {
     disturbance: Disturbance,
     heater_time_constant: f64,
     anti_windup_enabled: bool,
+    sensor_noise_amplitude: f64,
 }
 
 impl App {
     pub(crate) fn new(kp: f64, ki: f64, kd: f64) -> Self {
         let anti_windup_enabled = true;
         let heater_time_constant = 5.0;
+        let sensor_noise_amplitude = 0.1;
 
         let disturbance = Disturbance {
             starts_at: 100.0,
@@ -29,6 +31,7 @@ impl App {
             &disturbance,
             heater_time_constant,
             anti_windup_enabled,
+            sensor_noise_amplitude,
         );
 
         Self {
@@ -39,6 +42,7 @@ impl App {
             disturbance,
             heater_time_constant,
             anti_windup_enabled,
+            sensor_noise_amplitude,
         }
     }
 
@@ -234,6 +238,19 @@ impl App {
         heater_changed
     }
 
+    fn sensor_controls(&mut self, ui: &mut egui::Ui) -> bool {
+        ui.label(egui::RichText::new("Sensor noise").size(14.0).strong());
+        ui.add_space(8.0);
+        ui.label("Noise amplitude (±°C)");
+
+        let changed = ui
+            .add(egui::Slider::new(&mut self.sensor_noise_amplitude, 0.0..=1.0).step_by(0.01))
+            .changed();
+
+        ui.weak("Zero gives a perfect sensor.");
+        changed
+    }
+
     fn controls(&mut self, ui: &mut egui::Ui) {
         let gains_changed = egui::Frame::new()
             .inner_margin(20)
@@ -249,8 +266,13 @@ impl App {
             .inner_margin(20)
             .show(ui, |ui| self.heater_controls(ui))
             .inner;
+        ui.separator();
+        let sensor_changed = egui::Frame::new()
+            .inner_margin(20)
+            .show(ui, |ui| self.sensor_controls(ui))
+            .inner;
 
-        if gains_changed || disturbance_changed || heater_changed {
+        if gains_changed || disturbance_changed || heater_changed || sensor_changed {
             self.samples = simulate(
                 self.kp,
                 self.ki,
@@ -258,6 +280,7 @@ impl App {
                 &self.disturbance,
                 self.heater_time_constant,
                 self.anti_windup_enabled,
+                self.sensor_noise_amplitude,
             );
         }
 
