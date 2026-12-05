@@ -8,25 +8,33 @@ pub(crate) struct Sample {
     pub(crate) output: ControlOutput,
 }
 
-pub(crate) fn simulate(kp: f64, ki: f64, kd: f64) -> Vec<Sample> {
-    let mut target_temp = 22.0;
+pub(crate) struct Disturbance {
+    pub(crate) starts_at: f64,
+    pub(crate) heat_loss_rate: f64,
+}
+
+pub(crate) fn simulate(kp: f64, ki: f64, kd: f64, disturbance: &Disturbance) -> Vec<Sample> {
+    let target_temp = 22.0;
     let mut current_temp = 19.0;
     let dt = 1.0;
-    let heat_loss_rate = 0.2;
 
     let mut controller = Pid::new(kp, ki, kd, 0.0, 10.0, current_temp);
     let mut samples: Vec<Sample> = Vec::new();
 
     for t in 1..=200 {
-        if t == 100 {
-            target_temp = 23.0;
-        }
+        let time = (t - 1) as f64 * dt;
+
+        let heat_loss_rate = if time >= disturbance.starts_at {
+            disturbance.heat_loss_rate
+        } else {
+            0.2
+        };
 
         let output = controller.update(target_temp, current_temp, dt);
         let step_temp = step_temperature(current_temp, output.applied, heat_loss_rate, dt);
 
         samples.push(Sample {
-            time: (t - 1) as f64 * dt,
+            time,
             target: target_temp,
             temperature: current_temp,
             output,

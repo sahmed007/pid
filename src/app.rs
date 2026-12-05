@@ -1,4 +1,4 @@
-use crate::simulation::{Sample, simulate};
+use crate::simulation::{Disturbance, Sample, simulate};
 use eframe::egui;
 use egui_plot::{Legend, Line, Plot};
 
@@ -7,15 +7,24 @@ pub(crate) struct App {
     ki: f64,
     kd: f64,
     samples: Vec<Sample>,
+    disturbance: Disturbance,
 }
 
 impl App {
     pub(crate) fn new(kp: f64, ki: f64, kd: f64) -> Self {
+        let disturbance = Disturbance {
+            starts_at: 100.0,
+            heat_loss_rate: 0.4,
+        };
+
+        let samples = simulate(kp, ki, kd, &disturbance);
+
         Self {
             kp,
             ki,
             kd,
-            samples: simulate(kp, ki, kd),
+            samples,
+            disturbance,
         }
     }
 
@@ -117,8 +126,27 @@ impl App {
         ui.label("Derivative · Kd");
         let kd_changed = ui.add(egui::Slider::new(&mut self.kd, 0.0..=5.0)).changed();
 
-        if kp_changed || ki_changed || kd_changed {
-            self.samples = simulate(self.kp, self.ki, self.kd);
+        ui.add_space(16.0);
+        ui.separator();
+        ui.heading("Heat-loss disturbance");
+
+        ui.label("Start time (seconds)");
+        let start_changed = ui
+            .add(egui::Slider::new(&mut self.disturbance.starts_at, 0.0..=199.0).step_by(1.0))
+            .changed();
+
+        ui.label("Heat loss afterward (°C/s)");
+        let loss_changed = ui
+            .add(egui::Slider::new(
+                &mut self.disturbance.heat_loss_rate,
+                0.0..=0.8,
+            ))
+            .changed();
+
+        ui.weak("Heat loss before the disturbance: 0.2°C/s");
+
+        if kp_changed || ki_changed || kd_changed || start_changed || loss_changed {
+            self.samples = simulate(self.kp, self.ki, self.kd, &self.disturbance);
         }
         ui.add_space(16.0);
         ui.separator();
