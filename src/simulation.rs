@@ -9,8 +9,8 @@ const HEATING_RATE_PER_COMMAND_UNIT: f64 = 0.1;
 const OUTDOOR_TEMPERATURE: f64 = 12.0;
 const HEAT_LOSS_COEFFICIENT: f64 = 0.02;
 
-const MIN_COMMAND: f64 = 0.0;
-const MAX_COMMAND: f64 = 10.0;
+pub(crate) const MIN_COMMAND: f64 = 0.0;
+pub(crate) const MAX_COMMAND: f64 = 10.0;
 
 #[derive(Debug, Clone)]
 pub(crate) struct Sample {
