@@ -1,12 +1,14 @@
 use super::App;
+use super::icons::section_heading;
 use crate::simulation::simulate;
 use eframe::egui;
+use egui_phosphor::regular as icons;
 
 impl App {
     fn simulation_controls(&mut self, ui: &mut egui::Ui) -> bool {
-        ui.label(egui::RichText::new("Simulation").size(14.0).strong());
+        section_heading(ui, icons::FLASK, "Experiment", 14.0);
         ui.add_space(8.0);
-        ui.label("Number of samples");
+        ui.label("Samples");
 
         let changed = ui
             .add(egui::Slider::new(
@@ -15,27 +17,30 @@ impl App {
             ))
             .changed();
 
-        ui.weak("One sample per second. More samples means a longer run.");
+        ui.weak(format!(
+            "{} s run · 1 s sample interval",
+            self.settings.sample_count
+        ));
         changed
     }
 
     fn gain_controls(&mut self, ui: &mut egui::Ui) -> bool {
-        ui.label(egui::RichText::new("Controller gains").size(14.0).strong());
+        section_heading(ui, icons::SLIDERS, "Controller gains", 14.0);
 
         ui.add_space(8.0);
-        ui.label("Proportional · Kp");
+        ui.label("Kp · Proportional");
         let kp_changed = ui
             .add(egui::Slider::new(&mut self.settings.kp, 0.0..=10.0))
             .changed();
 
         ui.add_space(8.0);
-        ui.label("Integral · Ki");
+        ui.label("Ki · Integral");
         let ki_changed = ui
             .add(egui::Slider::new(&mut self.settings.ki, 0.0..=5.0))
             .changed();
 
         ui.add_space(8.0);
-        ui.label("Derivative · Kd");
+        ui.label("Kd · Derivative");
         let kd_changed = ui
             .add(egui::Slider::new(&mut self.settings.kd, 0.0..=5.0))
             .changed();
@@ -49,13 +54,9 @@ impl App {
     }
 
     fn disturbance_controls(&mut self, ui: &mut egui::Ui) -> bool {
-        ui.label(
-            egui::RichText::new("Outdoor disturbance")
-                .size(14.0)
-                .strong(),
-        );
+        section_heading(ui, icons::WIND, "Outdoor disturbance", 14.0);
 
-        ui.label("Start time (seconds)");
+        ui.label("Change at (s)");
         let start_changed = ui
             .add(
                 egui::Slider::new(
@@ -66,7 +67,7 @@ impl App {
             )
             .changed();
 
-        ui.label("Outdoor temperature afterward (°C)");
+        ui.label("New outdoor temperature (°C)");
         let outdoor_changed = ui
             .add(egui::Slider::new(
                 &mut self.settings.disturbance.outdoor_temperature,
@@ -74,14 +75,14 @@ impl App {
             ))
             .changed();
 
-        ui.weak("Outdoor temperature before the disturbance: 12°C");
+        ui.weak("Starts at 12°C outdoors.");
 
         start_changed || outdoor_changed
     }
 
     fn heater_controls(&mut self, ui: &mut egui::Ui) -> bool {
-        ui.label(egui::RichText::new("Heater response").size(14.0).strong());
-        ui.label("Time constant (seconds)");
+        section_heading(ui, icons::THERMOMETER, "Heater response", 14.0);
+        ui.label("Heater time constant (s)");
 
         let heater_changed = ui
             .add(egui::Slider::new(
@@ -90,13 +91,13 @@ impl App {
             ))
             .changed();
 
-        ui.weak("Larger values mean slower heating and cooling.");
+        ui.weak("Higher = slower heating and cooling.");
 
         heater_changed
     }
 
     fn sensor_controls(&mut self, ui: &mut egui::Ui) -> bool {
-        ui.label(egui::RichText::new("Sensor noise").size(14.0).strong());
+        section_heading(ui, icons::WAVEFORM, "Sensor & filter", 14.0);
         ui.add_space(8.0);
         ui.label("Noise amplitude (±°C)");
 
@@ -109,7 +110,7 @@ impl App {
 
         ui.weak("Zero gives a perfect sensor.");
         ui.add_space(12.0);
-        ui.label("Derivative filter time constant (seconds)");
+        ui.label("D filter time constant (s)");
 
         let filter_changed = ui
             .add(
@@ -121,35 +122,35 @@ impl App {
             )
             .changed();
 
-        ui.weak("Zero disables filtering. Larger values smooth D but delay its response.");
+        ui.weak("0 = off · Higher = smoother, slower D.");
 
         noise_changed || filter_changed
     }
 
     pub(super) fn controls(&mut self, ui: &mut egui::Ui) {
         let simulation_changed = egui::Frame::new()
-            .inner_margin(20)
+            .inner_margin(16)
             .show(ui, |ui| self.simulation_controls(ui))
             .inner;
 
         ui.separator();
         let gains_changed = egui::Frame::new()
-            .inner_margin(20)
+            .inner_margin(16)
             .show(ui, |ui| self.gain_controls(ui))
             .inner;
         ui.separator();
         let disturbance_changed = egui::Frame::new()
-            .inner_margin(20)
+            .inner_margin(16)
             .show(ui, |ui| self.disturbance_controls(ui))
             .inner;
         ui.separator();
         let heater_changed = egui::Frame::new()
-            .inner_margin(20)
+            .inner_margin(16)
             .show(ui, |ui| self.heater_controls(ui))
             .inner;
         ui.separator();
         let sensor_changed = egui::Frame::new()
-            .inner_margin(20)
+            .inner_margin(16)
             .show(ui, |ui| self.sensor_controls(ui))
             .inner;
 
@@ -161,30 +162,35 @@ impl App {
         {
             self.samples = simulate(&self.settings);
         }
+    }
 
-        ui.separator();
-
-        egui::Frame::new().inner_margin(20).show(ui, |ui| {
-            ui.weak("Each adjustment reruns the simulation from the same starting conditions.");
-            ui.add_space(12.0);
-
+    pub(super) fn control_actions(&mut self, ui: &mut egui::Ui) {
+        section_heading(ui, icons::ARROWS_LEFT_RIGHT, "Compare runs", 12.0);
+        ui.horizontal(|ui| {
             if ui.button("Save reference").clicked() {
                 self.reference_samples = Some(self.samples.clone());
             }
-
             if ui
-                .add_enabled(
-                    self.reference_samples.is_some(),
-                    egui::Button::new("Clear reference"),
-                )
+                .add_enabled(self.reference_samples.is_some(), egui::Button::new("Clear"))
                 .clicked()
             {
                 self.reference_samples = None;
             }
-
-            if ui.button("Reset settings").clicked() {
-                *self = Self::new();
-            }
         });
+        ui.weak(if self.reference_samples.is_some() {
+            "Reference saved · shown on temperature plot"
+        } else {
+            "Save a run, then adjust settings to compare."
+        });
+        ui.add_space(6.0);
+        if ui
+            .add_sized(
+                [ui.available_width(), 28.0],
+                egui::Button::new("Reset all settings"),
+            )
+            .clicked()
+        {
+            *self = Self::new();
+        }
     }
 }
