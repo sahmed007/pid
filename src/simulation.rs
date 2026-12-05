@@ -5,8 +5,9 @@ const INITIAL_TEMPERATURE: f64 = 19.0;
 const TIME_STEP_SECONDS: f64 = 1.0;
 const SIMULATION_STEPS: usize = 200;
 
-const BASE_HEAT_LOSS_RATE: f64 = 0.2;
 const HEATING_RATE_PER_COMMAND_UNIT: f64 = 0.1;
+const OUTDOOR_TEMPERATURE: f64 = 12.0;
+const HEAT_LOSS_COEFFICIENT: f64 = 0.02;
 
 const MIN_COMMAND: f64 = 0.0;
 const MAX_COMMAND: f64 = 10.0;
@@ -23,7 +24,7 @@ pub(crate) struct Sample {
 
 pub(crate) struct Disturbance {
     pub(crate) starts_at: f64,
-    pub(crate) heat_loss_rate: f64,
+    pub(crate) outdoor_temperature: f64,
 }
 
 pub(crate) fn simulate(
@@ -60,11 +61,13 @@ pub(crate) fn simulate(
     for t in 1..=SIMULATION_STEPS {
         let time = (t - 1) as f64 * dt;
 
-        let heat_loss_rate = if time >= disturbance.starts_at {
-            disturbance.heat_loss_rate
+        let outdoor_temperature = if time >= disturbance.starts_at {
+            disturbance.outdoor_temperature
         } else {
-            BASE_HEAT_LOSS_RATE
+            OUTDOOR_TEMPERATURE
         };
+
+        let heat_loss_rate = HEAT_LOSS_COEFFICIENT * (current_temp - outdoor_temperature);
 
         let output = controller.update(target_temp, current_temp, dt);
 

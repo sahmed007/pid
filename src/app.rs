@@ -19,7 +19,7 @@ impl App {
 
         let disturbance = Disturbance {
             starts_at: 100.0,
-            heat_loss_rate: 0.4,
+            outdoor_temperature: 2.0,
         };
 
         let samples = simulate(
@@ -182,21 +182,21 @@ impl App {
             .add(egui::Slider::new(&mut self.disturbance.starts_at, 0.0..=199.0).step_by(1.0))
             .changed();
 
-        ui.label("Heat loss afterward (°C/s)");
-        let loss_changed = ui
+        ui.label("Outdoor temperature afterward (°C)");
+        let outdoor_changed = ui
             .add(egui::Slider::new(
-                &mut self.disturbance.heat_loss_rate,
-                0.0..=0.8,
+                &mut self.disturbance.outdoor_temperature,
+                -10.0..=30.0,
             ))
             .changed();
 
-        ui.weak("Heat loss before the disturbance: 0.2°C/s");
+        ui.weak("Outdoor temperature before the disturbance: 12°C");
 
-        start_changed || loss_changed
+        start_changed || outdoor_changed
     }
 
     fn heater_controls(&mut self, ui: &mut egui::Ui) -> bool {
-        ui.heading("Heater response");
+        ui.heading("Heater Response");
         ui.label("Time constant (seconds)");
 
         let heater_changed = ui
