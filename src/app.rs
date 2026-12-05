@@ -9,17 +9,27 @@ pub(crate) struct App {
     samples: Vec<Sample>,
     disturbance: Disturbance,
     heater_time_constant: f64,
+    anti_windup_enabled: bool,
 }
 
 impl App {
     pub(crate) fn new(kp: f64, ki: f64, kd: f64) -> Self {
+        let anti_windup_enabled = true;
+        let heater_time_constant = 5.0;
+
         let disturbance = Disturbance {
             starts_at: 100.0,
             heat_loss_rate: 0.4,
         };
 
-        let heater_time_constant = 5.0;
-        let samples = simulate(kp, ki, kd, &disturbance, heater_time_constant);
+        let samples = simulate(
+            kp,
+            ki,
+            kd,
+            &disturbance,
+            heater_time_constant,
+            anti_windup_enabled,
+        );
 
         Self {
             kp,
@@ -28,6 +38,7 @@ impl App {
             samples,
             disturbance,
             heater_time_constant,
+            anti_windup_enabled,
         }
     }
 
@@ -155,7 +166,12 @@ impl App {
         ui.label("Derivative · Kd");
         let kd_changed = ui.add(egui::Slider::new(&mut self.kd, 0.0..=5.0)).changed();
 
-        kp_changed || ki_changed || kd_changed
+        ui.add_space(8.0);
+        let anti_windup_changed = ui
+            .checkbox(&mut self.anti_windup_enabled, "Anti-windup")
+            .changed();
+
+        kp_changed || ki_changed || kd_changed || anti_windup_changed
     }
 
     fn disturbance_controls(&mut self, ui: &mut egui::Ui) -> bool {
@@ -211,6 +227,7 @@ impl App {
                 self.kd,
                 &self.disturbance,
                 self.heater_time_constant,
+                self.anti_windup_enabled,
             );
         }
 

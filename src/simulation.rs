@@ -32,6 +32,7 @@ pub(crate) fn simulate(
     kd: f64,
     disturbance: &Disturbance,
     heater_time_constant: f64,
+    anti_windup_enabled: bool,
 ) -> Vec<Sample> {
     assert!(
         heater_time_constant.is_finite() && heater_time_constant > 0.0,
@@ -45,7 +46,15 @@ pub(crate) fn simulate(
     let mut actual_warming_rate = 0.0;
     let response_fraction = 1.0 - (-dt / heater_time_constant).exp();
 
-    let mut controller = Pid::new(kp, ki, kd, MIN_COMMAND, MAX_COMMAND, current_temp);
+    let mut controller = Pid::new(
+        kp,
+        ki,
+        kd,
+        MIN_COMMAND,
+        MAX_COMMAND,
+        current_temp,
+        anti_windup_enabled,
+    );
     let mut samples: Vec<Sample> = Vec::new();
 
     for t in 1..=SIMULATION_STEPS {

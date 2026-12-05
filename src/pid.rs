@@ -7,6 +7,7 @@ pub(crate) struct Pid {
     max_output: f64,
     accumulated_error: f64,
     previous_temperature: f64,
+    anti_windup_enabled: bool,
 }
 
 #[derive(Debug)]
@@ -26,6 +27,7 @@ impl Pid {
         min_output: f64,
         max_output: f64,
         initial_temperature: f64,
+        anti_windup_enabled: bool,
     ) -> Self {
         Self {
             kp,
@@ -35,6 +37,7 @@ impl Pid {
             max_output,
             accumulated_error: 0.0,
             previous_temperature: initial_temperature,
+            anti_windup_enabled,
         }
     }
 
@@ -53,7 +56,8 @@ impl Pid {
 
         let would_wind_up_high = candidate_command > self.max_output && current_error > 0.0;
         let would_wind_up_low = candidate_command < self.min_output && current_error < 0.0;
-        if !would_wind_up_high && !would_wind_up_low {
+
+        if !self.anti_windup_enabled || (!would_wind_up_high && !would_wind_up_low) {
             self.accumulated_error = candidate_accumulated_error;
         }
 
