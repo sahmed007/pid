@@ -53,6 +53,31 @@ impl App {
             });
     }
 
+    fn heater_response_plot(&self, ui: &mut egui::Ui) {
+        let desired_rates: Vec<[f64; 2]> = self
+            .samples
+            .iter()
+            .map(|sample| [sample.time, sample.desired_warming_rate])
+            .collect();
+
+        let actual_rates: Vec<[f64; 2]> = self
+            .samples
+            .iter()
+            .map(|sample| [sample.time, sample.actual_warming_rate])
+            .collect();
+
+        ui.heading("Heater response");
+        Plot::new("heater_response_plot")
+            .height(190.0)
+            .legend(Legend::default())
+            .x_axis_label("Time (seconds)")
+            .y_axis_label("Warming rate (°C/s)")
+            .show(ui, |plot_ui| {
+                plot_ui.line(Line::new("Desired", desired_rates));
+                plot_ui.line(Line::new("Actual", actual_rates));
+            });
+    }
+
     fn command_plot(&self, ui: &mut egui::Ui) {
         let requested_outputs: Vec<[f64; 2]> = self
             .samples
@@ -178,6 +203,8 @@ impl eframe::App for App {
                 ui.add_space(12.0);
                 egui::ScrollArea::vertical().show(ui, |ui| {
                     self.temperature_plot(ui);
+                    ui.add_space(16.0);
+                    self.heater_response_plot(ui);
                     ui.add_space(16.0);
                     self.command_plot(ui);
                     ui.add_space(16.0);
