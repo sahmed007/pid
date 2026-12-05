@@ -7,7 +7,6 @@ const SIMULATION_STEPS: usize = 200;
 
 const BASE_HEAT_LOSS_RATE: f64 = 0.2;
 const HEATING_RATE_PER_COMMAND_UNIT: f64 = 0.1;
-const HEATER_TIME_CONSTANT_SECONDS: f64 = 5.0;
 
 const MIN_COMMAND: f64 = 0.0;
 const MAX_COMMAND: f64 = 10.0;
@@ -27,13 +26,23 @@ pub(crate) struct Disturbance {
     pub(crate) heat_loss_rate: f64,
 }
 
-pub(crate) fn simulate(kp: f64, ki: f64, kd: f64, disturbance: &Disturbance) -> Vec<Sample> {
+pub(crate) fn simulate(
+    kp: f64,
+    ki: f64,
+    kd: f64,
+    disturbance: &Disturbance,
+    heater_time_constant: f64,
+) -> Vec<Sample> {
+    assert!(
+        heater_time_constant.is_finite() && heater_time_constant > 0.0,
+        "heater time constant must be finite and positive"
+    );
+
     let target_temp = TARGET_TEMPERATURE;
     let mut current_temp = INITIAL_TEMPERATURE;
     let dt = TIME_STEP_SECONDS;
 
     let mut actual_warming_rate = 0.0;
-    let heater_time_constant = HEATER_TIME_CONSTANT_SECONDS;
     let response_fraction = 1.0 - (-dt / heater_time_constant).exp();
 
     let mut controller = Pid::new(kp, ki, kd, MIN_COMMAND, MAX_COMMAND, current_temp);

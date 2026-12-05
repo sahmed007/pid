@@ -8,6 +8,7 @@ pub(crate) struct App {
     kd: f64,
     samples: Vec<Sample>,
     disturbance: Disturbance,
+    heater_time_constant: f64,
 }
 
 impl App {
@@ -17,7 +18,8 @@ impl App {
             heat_loss_rate: 0.4,
         };
 
-        let samples = simulate(kp, ki, kd, &disturbance);
+        let heater_time_constant = 5.0;
+        let samples = simulate(kp, ki, kd, &disturbance, heater_time_constant);
 
         Self {
             kp,
@@ -25,6 +27,7 @@ impl App {
             kd,
             samples,
             disturbance,
+            heater_time_constant,
         }
     }
 
@@ -170,8 +173,29 @@ impl App {
 
         ui.weak("Heat loss before the disturbance: 0.2°C/s");
 
-        if kp_changed || ki_changed || kd_changed || start_changed || loss_changed {
-            self.samples = simulate(self.kp, self.ki, self.kd, &self.disturbance);
+        ui.add_space(16.0);
+        ui.separator();
+        ui.heading("Heater response");
+        ui.label("Time constant (seconds)");
+
+        let heater_changed = ui
+            .add(egui::Slider::new(
+                &mut self.heater_time_constant,
+                0.5..=20.0,
+            ))
+            .changed();
+
+        ui.weak("Larger values mean slower heating and cooling.");
+
+        if kp_changed || ki_changed || kd_changed || start_changed || loss_changed || heater_changed
+        {
+            self.samples = simulate(
+                self.kp,
+                self.ki,
+                self.kd,
+                &self.disturbance,
+                self.heater_time_constant,
+            );
         }
         ui.add_space(16.0);
         ui.separator();
