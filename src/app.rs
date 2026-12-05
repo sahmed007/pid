@@ -138,8 +138,9 @@ impl App {
             });
     }
 
-    fn controls(&mut self, ui: &mut egui::Ui) {
-        ui.heading("Controller gains");
+    fn gain_controls(&mut self, ui: &mut egui::Ui) -> bool {
+        ui.heading("Controller Gains");
+
         ui.add_space(8.0);
         ui.label("Proportional · Kp");
         let kp_changed = ui
@@ -154,9 +155,11 @@ impl App {
         ui.label("Derivative · Kd");
         let kd_changed = ui.add(egui::Slider::new(&mut self.kd, 0.0..=5.0)).changed();
 
-        ui.add_space(16.0);
-        ui.separator();
-        ui.heading("Heat-loss disturbance");
+        kp_changed || ki_changed || kd_changed
+    }
+
+    fn disturbance_controls(&mut self, ui: &mut egui::Ui) -> bool {
+        ui.heading("Heat-loss Disturbance");
 
         ui.label("Start time (seconds)");
         let start_changed = ui
@@ -173,8 +176,10 @@ impl App {
 
         ui.weak("Heat loss before the disturbance: 0.2°C/s");
 
-        ui.add_space(16.0);
-        ui.separator();
+        start_changed || loss_changed
+    }
+
+    fn heater_controls(&mut self, ui: &mut egui::Ui) -> bool {
         ui.heading("Heater response");
         ui.label("Time constant (seconds)");
 
@@ -187,8 +192,19 @@ impl App {
 
         ui.weak("Larger values mean slower heating and cooling.");
 
-        if kp_changed || ki_changed || kd_changed || start_changed || loss_changed || heater_changed
-        {
+        heater_changed
+    }
+
+    fn controls(&mut self, ui: &mut egui::Ui) {
+        let gains_changed = self.gain_controls(ui);
+        ui.add_space(16.0);
+        ui.separator();
+        let disturbance_changed = self.disturbance_controls(ui);
+        ui.add_space(16.0);
+        ui.separator();
+        let heater_changed = self.heater_controls(ui);
+
+        if gains_changed || disturbance_changed || heater_changed {
             self.samples = simulate(
                 self.kp,
                 self.ki,
@@ -197,9 +213,15 @@ impl App {
                 self.heater_time_constant,
             );
         }
+
         ui.add_space(16.0);
         ui.separator();
         ui.label("Each adjustment reruns the simulation from the same starting conditions.");
+
+        ui.add_space(16.0);
+        if ui.button("Reset settings").clicked() {
+            *self = Self::new(4.0, 2.0, 1.0);
+        }
     }
 }
 
