@@ -12,7 +12,7 @@ pub(crate) struct Pid {
     derivative_filter_time_constant: f64,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct ControlOutput {
     pub(crate) proportional: f64,
     pub(crate) integral: f64,

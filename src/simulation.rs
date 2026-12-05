@@ -13,7 +13,7 @@ const HEAT_LOSS_COEFFICIENT: f64 = 0.02;
 const MIN_COMMAND: f64 = 0.0;
 const MAX_COMMAND: f64 = 10.0;
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(crate) struct Sample {
     pub(crate) time: f64,
     pub(crate) target: f64,

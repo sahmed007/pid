@@ -12,6 +12,9 @@ fn main() -> eframe::Result {
                 .with_min_inner_size([760.0, 520.0]),
             ..Default::default()
         },
-        Box::new(|_cc| Ok(Box::new(App::new(4.0, 2.0, 1.0)))),
+        Box::new(|cc| {
+            cc.egui_ctx.set_theme(eframe::egui::ThemePreference::Dark);
+            Ok(Box::new(App::new(4.0, 2.0, 1.0)))
+        }),
     )
 }

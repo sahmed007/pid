@@ -12,6 +12,7 @@ pub(crate) struct App {
     anti_windup_enabled: bool,
     sensor_noise_amplitude: f64,
     derivative_filter_time_constant: f64,
+    reference_samples: Option<Vec<Sample>>,
 }
 
 impl App {
@@ -47,6 +48,7 @@ impl App {
             anti_windup_enabled,
             sensor_noise_amplitude,
             derivative_filter_time_constant,
+            reference_samples: None,
         }
     }
 
@@ -75,6 +77,7 @@ impl App {
                 .strong(),
         );
         ui.add_space(10.0);
+
         Plot::new("temperature_plot")
             .height(270.0)
             .legend(Legend::default())
@@ -84,6 +87,14 @@ impl App {
                 plot_ui.line(Line::new("Actual temperature", temperatures));
                 plot_ui.line(Line::new("Sensor reading", measurements));
                 plot_ui.line(Line::new("Target", targets));
+
+                if let Some(reference) = &self.reference_samples {
+                    let points: Vec<[f64; 2]> = reference
+                        .iter()
+                        .map(|sample| [sample.time, sample.temperature])
+                        .collect();
+                    plot_ui.line(Line::new("Reference temperature", points));
+                }
             });
     }
 
@@ -302,9 +313,25 @@ impl App {
         }
 
         ui.separator();
+
         egui::Frame::new().inner_margin(20).show(ui, |ui| {
             ui.weak("Each adjustment reruns the simulation from the same starting conditions.");
             ui.add_space(12.0);
+
+            if ui.button("Save reference").clicked() {
+                self.reference_samples = Some(self.samples.clone());
+            }
+
+            if ui
+                .add_enabled(
+                    self.reference_samples.is_some(),
+                    egui::Button::new("Clear reference"),
+                )
+                .clicked()
+            {
+                self.reference_samples = None;
+            }
+
             if ui.button("Reset settings").clicked() {
                 *self = Self::new(4.0, 2.0, 1.0);
             }
