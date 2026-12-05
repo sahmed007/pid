@@ -1,15 +1,20 @@
+#[derive(Debug, Clone)]
+pub(crate) struct PidSettings {
+    pub(crate) kp: f64,
+    pub(crate) ki: f64,
+    pub(crate) kd: f64,
+    pub(crate) min_output: f64,
+    pub(crate) max_output: f64,
+    pub(crate) anti_windup_enabled: bool,
+    pub(crate) derivative_filter_time_constant: f64,
+}
+
 #[derive(Debug)]
 pub(crate) struct Pid {
-    kp: f64,
-    ki: f64,
-    kd: f64,
-    min_output: f64,
-    max_output: f64,
+    settings: PidSettings,
     accumulated_error: f64,
     previous_temperature: f64,
-    anti_windup_enabled: bool,
     filtered_temperature_rate: f64,
-    derivative_filter_time_constant: f64,
 }
 
 #[derive(Debug, Clone)]
@@ -22,32 +27,18 @@ pub(crate) struct ControlOutput {
 }
 
 impl Pid {
-    pub(crate) fn new(
-        kp: f64,
-        ki: f64,
-        kd: f64,
-        min_output: f64,
-        max_output: f64,
-        initial_temperature: f64,
-        anti_windup_enabled: bool,
-        derivative_filter_time_constant: f64,
-    ) -> Self {
+    pub(crate) fn new(settings: PidSettings, initial_temperature: f64) -> Self {
         assert!(
-            derivative_filter_time_constant.is_finite() && derivative_filter_time_constant >= 0.0,
+            settings.derivative_filter_time_constant.is_finite()
+                && settings.derivative_filter_time_constant >= 0.0,
             "derivative filter time constant must be finite and nonnegative"
         );
 
         Self {
-            kp,
-            ki,
-            kd,
-            min_output,
-            max_output,
+            settings,
             accumulated_error: 0.0,
             previous_temperature: initial_temperature,
-            anti_windup_enabled,
             filtered_temperature_rate: 0.0,
-            derivative_filter_time_constant,
         }
     }
 
@@ -55,33 +46,22 @@ impl Pid {
         assert!(dt.is_finite() && dt > 0.0, "dt must be finite and positive");
 
         let current_error = error(target, measurement);
-        let temperature_rate = (measurement - self.previous_temperature) / dt;
-
-        if self.derivative_filter_time_constant == 0.0 {
-            self.filtered_temperature_rate = temperature_rate;
-        } else {
-            let response_fraction = 1.0 - (-dt / self.derivative_filter_time_constant).exp();
-            self.filtered_temperature_rate +=
-                (temperature_rate - self.filtered_temperature_rate) * response_fraction;
-        }
-
-        let derivative_command = -self.kd * self.filtered_temperature_rate;
-        let proportional_command = self.kp * current_error;
+        let derivative_command = self.derivative_command(measurement, dt);
+        let proportional_command = self.settings.kp * current_error;
         let candidate_accumulated_error = self.accumulated_error + current_error * dt;
 
-        let candidate_command =
-            proportional_command + self.ki * candidate_accumulated_error + derivative_command;
+        let candidate_command = proportional_command
+            + self.settings.ki * candidate_accumulated_error
+            + derivative_command;
 
-        let would_wind_up_high = candidate_command > self.max_output && current_error > 0.0;
-        let would_wind_up_low = candidate_command < self.min_output && current_error < 0.0;
-
-        if !self.anti_windup_enabled || (!would_wind_up_high && !would_wind_up_low) {
+        if self.should_integrate(candidate_command, current_error) {
             self.accumulated_error = candidate_accumulated_error;
         }
 
-        let integral_command = self.ki * self.accumulated_error;
+        let integral_command = self.settings.ki * self.accumulated_error;
         let requested_command = proportional_command + integral_command + derivative_command;
-        let applied_command = requested_command.clamp(self.min_output, self.max_output);
+        let applied_command =
+            requested_command.clamp(self.settings.min_output, self.settings.max_output);
 
         self.previous_temperature = measurement;
 
@@ -92,6 +72,33 @@ impl Pid {
             requested: requested_command,
             applied: applied_command,
         }
+    }
+
+    fn derivative_command(&mut self, measurement: f64, dt: f64) -> f64 {
+        let temperature_rate = (measurement - self.previous_temperature) / dt;
+
+        if self.settings.derivative_filter_time_constant == 0.0 {
+            self.filtered_temperature_rate = temperature_rate;
+        } else {
+            let response_fraction =
+                1.0 - (-dt / self.settings.derivative_filter_time_constant).exp();
+
+            self.filtered_temperature_rate +=
+                (temperature_rate - self.filtered_temperature_rate) * response_fraction;
+        }
+
+        -self.settings.kd * self.filtered_temperature_rate
+    }
+
+    fn should_integrate(&self, candidate_command: f64, error: f64) -> bool {
+        if !self.settings.anti_windup_enabled {
+            return true;
+        }
+
+        let would_wind_up_high = candidate_command > self.settings.max_output && error > 0.0;
+        let would_wind_up_low = candidate_command < self.settings.min_output && error < 0.0;
+
+        !would_wind_up_high && !would_wind_up_low
     }
 }
 

@@ -14,7 +14,7 @@ fn main() -> eframe::Result {
         },
         Box::new(|cc| {
             cc.egui_ctx.set_theme(eframe::egui::ThemePreference::Dark);
-            Ok(Box::new(App::new(4.0, 2.0, 1.0)))
+            Ok(Box::new(App::new()))
         }),
     )
 }
