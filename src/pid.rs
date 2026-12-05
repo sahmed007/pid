@@ -250,4 +250,61 @@ mod tests {
         assert_eq!(recovered.integral, 8.0);
         assert_eq!(recovered.applied, 9.0);
     }
+
+    #[test]
+    fn derivative_filter_smooths_changes_and_zero_bypasses_it() {
+        let settings = PidSettings {
+            kp: 0.0,
+            ki: 0.0,
+            kd: 2.0,
+            min_output: 0.0,
+            max_output: 10.0,
+            anti_windup_enabled: true,
+            // This time constant gives the filter a one-second half-life.
+            derivative_filter_time_constant: 1.0 / std::f64::consts::LN_2,
+        };
+        let mut filtered = Pid::new(settings.clone(), 19.0);
+        let mut unfiltered = Pid::new(
+            PidSettings {
+                derivative_filter_time_constant: 0.0,
+                ..settings
+            },
+            19.0,
+        );
+
+        let filtered_jump = filtered.update(22.0, 21.0, 1.0);
+        let raw_jump = unfiltered.update(22.0, 21.0, 1.0);
+        assert_eq!(raw_jump.derivative, -4.0);
+        assert!((filtered_jump.derivative - (-2.0)).abs() < 1e-9);
+
+        // With the measurement held steady, only the filtered signal has a tail.
+        let filtered_steady = filtered.update(22.0, 21.0, 1.0);
+        let raw_steady = unfiltered.update(22.0, 21.0, 1.0);
+        assert_eq!(raw_steady.derivative, 0.0);
+        assert!((filtered_steady.derivative - (-1.0)).abs() < 1e-9);
+
+        let filtered_later = filtered.update(22.0, 21.0, 1.0);
+        assert!((filtered_later.derivative - (-0.5)).abs() < 1e-9);
+    }
+
+    #[test]
+    fn update_rejects_invalid_time_steps() {
+        for dt in [0.0, -1.0, f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            let result = std::panic::catch_unwind(|| {
+                let settings = PidSettings {
+                    kp: 1.0,
+                    ki: 1.0,
+                    kd: 1.0,
+                    min_output: 0.0,
+                    max_output: 10.0,
+                    anti_windup_enabled: true,
+                    derivative_filter_time_constant: 0.0,
+                };
+                let mut controller = Pid::new(settings, 19.0);
+                controller.update(22.0, 19.0, dt);
+            });
+
+            assert!(result.is_err(), "expected dt={dt:?} to be rejected");
+        }
+    }
 }

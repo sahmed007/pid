@@ -132,3 +132,83 @@ pub(crate) fn simulate(settings: &SimulationSettings) -> Vec<Sample> {
 fn step_temperature(current: f64, warming_rate: f64, heat_loss_rate: f64, dt: f64) -> f64 {
     current + (warming_rate - heat_loss_rate) * dt
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn zero_noise_matches_actual_temperature() {
+        let settings = SimulationSettings {
+            sensor_noise_amplitude: 0.0,
+            sample_count: 20,
+            ..SimulationSettings::default()
+        };
+
+        let samples = simulate(&settings);
+        assert_eq!(samples.len(), settings.sample_count);
+        for sample in samples {
+            assert_eq!(sample.measured_temperature, sample.temperature);
+        }
+    }
+
+    #[test]
+    fn identical_settings_produce_identical_samples() {
+        let settings = SimulationSettings {
+            sensor_noise_amplitude: 0.5,
+            sample_count: 20,
+            ..SimulationSettings::default()
+        };
+
+        let first = simulate(&settings);
+        let second = simulate(&settings);
+        assert_eq!(first.len(), settings.sample_count);
+        assert_eq!(second.len(), first.len());
+        assert!(
+            first
+                .iter()
+                .any(|s| s.measured_temperature != s.temperature)
+        );
+
+        for (a, b) in first.iter().zip(&second) {
+            assert_eq!(a.time, b.time);
+            assert_eq!(a.target, b.target);
+            assert_eq!(a.temperature, b.temperature);
+            assert_eq!(a.measured_temperature, b.measured_temperature);
+            assert_eq!(a.desired_warming_rate, b.desired_warming_rate);
+            assert_eq!(a.actual_warming_rate, b.actual_warming_rate);
+            assert_eq!(a.output.proportional, b.output.proportional);
+            assert_eq!(a.output.integral, b.output.integral);
+            assert_eq!(a.output.derivative, b.output.derivative);
+            assert_eq!(a.output.requested, b.output.requested);
+            assert_eq!(a.output.applied, b.output.applied);
+        }
+    }
+
+    #[test]
+    fn disturbance_changes_temperature_after_start_time() {
+        let mut settings = SimulationSettings {
+            sensor_noise_amplitude: 0.0,
+            sample_count: 20,
+            disturbance: Disturbance {
+                starts_at: 5.0 * TIME_STEP_SECONDS,
+                outdoor_temperature: OUTDOOR_TEMPERATURE,
+            },
+            ..SimulationSettings::default()
+        };
+
+        let baseline = simulate(&settings);
+        settings.disturbance.outdoor_temperature = OUTDOOR_TEMPERATURE - 10.0;
+        let disturbed = simulate(&settings);
+
+        assert_eq!(baseline.len(), settings.sample_count);
+        assert_eq!(disturbed.len(), baseline.len());
+
+        for (normal, colder) in baseline.iter().zip(&disturbed).take(6) {
+            assert_eq!(normal.temperature, colder.temperature);
+            assert_eq!(normal.output.applied, colder.output.applied);
+        }
+
+        assert!(disturbed[6].temperature < baseline[6].temperature);
+    }
+}
